@@ -1,0 +1,126 @@
+// Ozodbek Mashrabov 251ADB085
+// Resources used: https://go.dev/doc/,
+
+package main
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+const (
+	StudentName    = "Ozodbek"
+	StudentSurname = "Mashrabov"
+	StudentID      = "251ADB085"
+)
+
+func ChunkCount(n int) int {
+	if n <= 16 {
+		return 4
+	}
+	return int(math.Ceil(math.Sqrt(float64(n))))
+}
+
+func SplitChunks(nums []int, k int) [][]int {
+	chunks := make([][]int, k)
+	base := len(nums) / k
+	rem := len(nums) % k
+	start := 0
+
+	for i := 0; i < k; i++ {
+		size := base
+		if i < rem {
+			size++
+		}
+		chunks[i] = nums[start : start+size]
+		start += size
+	}
+	return chunks
+}
+
+func MergeTwo(a, b []int) []int {
+	result := make([]int, 0, len(a)+len(b))
+	i, j := 0, 0
+
+	for i < len(a) && j < len(b) {
+		if a[i] <= b[j] {
+			result = append(result, a[i])
+			i++
+		} else {
+			result = append(result, b[j])
+			j++
+		}
+	}
+
+	result = append(result, a[i:]...)
+	result = append(result, b[j:]...)
+	return result
+}
+
+func MergeAll(chunks [][]int) []int {
+	if len(chunks) == 0 {
+		return []int{}
+	}
+
+	current := make([][]int, len(chunks))
+	copy(current, chunks)
+
+	for len(current) > 1 {
+		next := make([][]int, 0, (len(current)+1)/2)
+		for i := 0; i < len(current); i += 2 {
+			if i+1 < len(current) {
+				next = append(next, MergeTwo(current[i], current[i+1]))
+			} else {
+				next = append(next, current[i])
+			}
+		}
+		current = next
+	}
+
+	res := make([]int, len(current[0]))
+	copy(res, current[0])
+	return res
+}
+
+func SortChunks(chunks [][]int, sortFn func([]int)) {
+	var wg sync.WaitGroup
+	for _, chunk := range chunks {
+		wg.Add(1)
+		go func(c []int) {
+			defer wg.Done()
+			sortFn(c)
+		}(chunk)
+	}
+	wg.Wait()
+}
+
+func ConcurrentSort(nums []int) []int {
+	numsCopy := make([]int, len(nums))
+	copy(numsCopy, nums)
+
+	k := ChunkCount(len(numsCopy))
+	chunks := SplitChunks(numsCopy, k)
+	SortChunks(chunks, SortChunk)
+	return MergeAll(chunks)
+}
+
+func ParseNumbers(text string) ([]int, error) {
+	lines := strings.Split(text, "\n")
+	nums := make([]int, 0, len(lines))
+
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		val, err := strconv.Atoi(trimmed)
+		if err != nil {
+			return nil, fmt.Errorf("line %d: invalid integer %q", i+1, trimmed)
+		}
+		nums = append(nums, val)
+	}
+	return nums, nil
+}
